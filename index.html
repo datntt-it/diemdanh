@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Điểm danh</title>
+  <script src="https://accounts.google.com/gsi/client" async defer onload="khoiTao()"></script>
+  <style>
+    body { font-family: sans-serif; text-align: center; padding: 24px; }
+    #nut { display: flex; justify-content: center; margin: 24px 0; }
+    #kq { font-size: 1.2rem; }
+  </style>
+</head>
+<body>
+  <h2>Điểm danh</h2>
+  <p>Hệ thống ghi lại vị trí của bạn tại thời điểm điểm danh.
+     Đăng nhập bằng email trường nghĩa là bạn đồng ý.</p>
+  <div id="nut"></div>
+  <p id="kq"></p>
+
+  <script>
+    // ====== SỬA 3 DÒNG NÀY ======
+    var CLIENT_ID = 'DAN_CLIENT_ID_VAO_DAY.apps.googleusercontent.com';
+    var TEN_MIEN = 'truong.edu.vn';
+    var API = 'DAN_URL_WEB_APP_KET_THUC_BANG_/exec';
+    // ============================
+
+    var q = new URLSearchParams(location.search);
+    var kq = document.getElementById('kq');
+
+    function maThietBi() {
+      try {
+        var m = localStorage.getItem('maThietBi');
+        if (!m) {
+          m = crypto.randomUUID();
+          localStorage.setItem('maThietBi', m);
+        }
+        return m;
+      } catch (e) {
+        return crypto.randomUUID();
+      }
+    }
+
+    function khoiTao() {
+      if (!q.get('t') || !q.get('k')) {
+        kq.textContent = 'Hãy quét mã QR trên màn chiếu.';
+        return;
+      }
+      google.accounts.id.initialize({ client_id: CLIENT_ID, callback: diemDanh, hd: TEN_MIEN });
+      google.accounts.id.renderButton(document.getElementById('nut'), { size: 'large' });
+    }
+
+    function diemDanh(login) {
+      kq.textContent = 'Đang lấy vị trí...';
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        kq.textContent = 'Đang gửi...';
+        fetch(API, {
+          method: 'POST',
+          body: JSON.stringify({
+            idToken: login.credential,
+            t: q.get('t'),
+            k: q.get('k'),
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            acc: pos.coords.accuracy,
+            device: maThietBi()
+          })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { kq.textContent = (d.ok ? '✅ ' : '❌ ') + d.msg; })
+          .catch(function () { kq.textContent = '❌ Không gửi được, hãy thử lại.'; });
+      }, function () {
+        kq.textContent = '❌ Chưa lấy được vị trí. Hãy bật định vị, cho phép trình duyệt truy cập rồi đăng nhập lại.';
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    }
+  </script>
+</body>
+</html>
